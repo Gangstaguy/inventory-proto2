@@ -3,20 +3,33 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+
+env:
+  # Byt namn (t.ex. modell-v2) när du laddar upp nya finjusterade vikter som release-fil.
+  MODELL_TAG: modell-v1
+
 jobs:
   build:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
-      # Modellen (Core ML) skapas på bygg-servern och sparas i cache,
-      # så bara första bygget (eller när export_model.py ändras) tar lång tid.
+      # Modellen (Core ML) skapas på bygg-servern och sparas i cache.
+      # Den görs om bara när export_model.py eller MODELL_TAG ändras.
       - name: Cache model
         id: modelcache
         uses: actions/cache@v4
         with:
           path: ModelRes
-          key: model-${{ hashFiles('export_model.py') }}
+          key: model-${{ hashFiles('export_model.py') }}-${{ env.MODELL_TAG }}
+
+      - name: Download fine-tuned weights
+        if: steps.modelcache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$MODELL_TAG" --pattern finjusterad_visual.pt || echo "Ingen release-fil hittades - originalmodellen används"
+          ls -la
 
       - uses: actions/setup-python@v5
         if: steps.modelcache.outputs.cache-hit != 'true'
