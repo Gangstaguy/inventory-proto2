@@ -29,22 +29,27 @@ final class CameraView: UIView {
 
     static func isSure(_ p: Detection) -> Bool {
         guard let m = p.match else { return false }
-        return m.score >= Config.minScore && p.margin >= Config.minMargin
+        return m.credible && p.margin >= Config.minMargin
     }
 
     /// Svart etikett = säker träff. Orange etikett med "?" = osäker (visar även näst bästa alternativ).
     private func addProductLabel(_ p: Detection, in frame: CGRect) {
         guard let m = p.match else { return }
         let sure = CameraView.isSure(p)
-        let prefix = sure ? "" : "? "
         let likhet = String(format: "%.2f", m.sim)
-        var detaljer = "likhet \(likhet)"
-        if m.brandHit { detaljer += " · märke ✓" }
-        if m.brandMismatch { detaljer += " · märke ✗" }
-        if m.titleCov > 0 { detaljer += " · text \(Int(m.titleCov * 100)) %" }
-        var text = "\(prefix)\(m.titel) – \(m.varumarke)\n\(m.mangd) · \(detaljer)"
-        if !sure, let alt = p.alternative {
-            text += "\neller: \(alt.titel) – \(alt.varumarke)"
+        var text: String
+        if !m.credible {
+            // Hellre "okänd" än en felaktig gissning.
+            text = "Okänd produkt\nnärmast: \(m.titel) – \(m.varumarke) (\(likhet))"
+        } else {
+            let prefix = sure ? "" : "? "
+            var detaljer = "likhet \(likhet)"
+            if m.brandHit { detaljer += " · märke ✓" }
+            if m.titleCov > 0 { detaljer += " · text \(Int(m.titleCov * 100)) %" }
+            text = "\(prefix)\(m.titel) – \(m.varumarke)\n\(m.mangd) · \(detaljer)"
+            if !sure, let alt = p.alternative {
+                text += "\neller: \(alt.titel) – \(alt.varumarke)"
+            }
         }
         let t = CATextLayer()
         t.string = text
@@ -52,11 +57,13 @@ final class CameraView: UIView {
         t.isWrapped = true
         t.truncationMode = .end
         t.foregroundColor = UIColor.white.cgColor
-        t.backgroundColor = (sure ? UIColor.black.withAlphaComponent(0.7)
-                                  : UIColor.systemOrange.withAlphaComponent(0.9)).cgColor
+        let bg: UIColor = !m.credible ? UIColor.systemGray.withAlphaComponent(0.85)
+                        : (sure ? UIColor.black.withAlphaComponent(0.7)
+                                : UIColor.systemOrange.withAlphaComponent(0.9))
+        t.backgroundColor = bg.cgColor
         t.contentsScale = window?.screen.scale ?? 3
         t.frame = CGRect(x: frame.minX + 3, y: frame.minY + 3,
-                         width: max(frame.width - 6, 150), height: sure ? 30 : 44)
+                         width: max(frame.width - 6, 150), height: (sure || !m.credible) ? 30 : 44)
         layer.addSublayer(t)
         overlays.append(t)
     }

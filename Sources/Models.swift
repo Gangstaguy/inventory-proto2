@@ -12,6 +12,12 @@ enum Config {
     static let brandMismatch: Float = 0.10
     /// Bonus när produktnamnets ord syns i texten (0–1 gånger detta).
     static let titleBoost: Float = 0.10
+
+    /// Ett produktnamn visas bara om träffen är trovärdig, annars står det "Okänd produkt".
+    /// Trovärdig = hög bildlikhet, ELLER produktnamnets ord syns i texten och bildlikheten är hyfsad.
+    static let showSim: Float = 0.70
+    static let showSimWithText: Float = 0.40
+    static let showTextCov: Float = 0.5
 }
 
 struct ProductMatch {
@@ -24,6 +30,14 @@ struct ProductMatch {
     var brandHit: Bool        // märket syns i texten
     var brandMismatch: Bool   // ett annat märke syns i texten
     var titleCov: Float       // andel av produktnamnets ord som syns i texten
+}
+
+extension ProductMatch {
+    /// Är träffen trovärdig nog att visa som produktnamn?
+    var credible: Bool {
+        if brandMismatch { return false }
+        return sim >= Config.showSim || (titleCov >= Config.showTextCov && sim >= Config.showSimWithText)
+    }
 }
 
 enum ProductStatus {
